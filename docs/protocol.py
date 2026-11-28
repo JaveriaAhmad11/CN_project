@@ -16,6 +16,48 @@ Header fields (network byte order = big endian):
     ack          4 bytes  in an ACK packet: the seq number being acknowledged
     payload_len  2 bytes  number of payload bytes
     crc32        4 bytes  checksum of (header without crc) + payload
+
+Reliability: every message except JOIN, LEAVE, HEARTBEAT and ACK is "reliable": it is cut into
+packets of <= 1000 bytes (all but the last carry FLAG_MORE), every packet gets the next seq of its
+(peer, stream) pair, the receiver answers each packet with an ACK (type 6, ack field = seq that is
+acknowledged, empty payload), and the sender repeats a packet until its ACK arrives.
+Unreliable messages are sent once with seq = 0.
+
+PAYLOADS (control messages are JSON, UTF-8):
+    JOIN           {"name": str}
+    JOIN_REPLY     {"peers": [{"id": int, "ip": str, "port": int, "name": str}, ...]}
+    HEARTBEAT      {"name": str}
+    LEAVE          (empty)
+    ACK            (empty)
+    CHAT           {"text": str, "time": float, "n": int}      n = 1,2,3.. per sender
+    HISTORY        {"messages": [{"t": float, "id": int, "name": str, "text": str, "n": int}, ...]}
+    FILE_LIST      {"files": [manifest, ...]}
+                   manifest = {"file_id": 8 hex chars, "name": str, "size": int, "chunk_size": int,
+                               "num_chunks": int, "chunk_hashes": [64 hex chars SHA-256 each],
+                               "file_hash": 64 hex chars SHA-256 of the whole file}
+    CHUNK_MAP      {file_id: {"<chunk index>": [peer id, ...], ...}, ...}
+    CHUNK_ANNOUNCE {"file_id": str, "idx": int, "peer": int}   "peer stores chunk idx"
+    CHUNK_REQUEST  {"file_id": str, "idx": int}
+    CHUNK_NACK     {"file_id": str, "idx": int}                same fields as the request it answers
+    CHUNK_DATA     binary: file_id (8 ASCII bytes) + idx (4 bytes) + mode (1 byte) + chunk bytes
+                   mode 0 = answer to a CHUNK_REQUEST, mode 1 = "please store this chunk"
+
+MESSAGE SEQUENCE OF EVERY OPERATION
+    Join       new peer: JOIN -> bootstrap peer (or broadcast to UDP ports 5000-5009 if no bootstrap).
+               Each peer that gets the JOIN answers with JOIN_REPLY, FILE_LIST, CHUNK_MAP, HISTORY.
+               The newcomer sends JOIN to the peers named in JOIN_REPLY, then takes over its share:
+               CHUNK_REQUEST -> CHUNK_DATA (mode 0) for every chunk assigned to it, then CHUNK_ANNOUNCE.
+    Alive      HEARTBEAT to every peer once per second; silent for 5 s = dead (any packet counts).
+    Chat       CHAT to every peer separately (reliable, stream 1).
+    Share      FILE_LIST to all, then CHUNK_DATA (mode 1) to the REPLICAS holders of each chunk;
+               every holder sends CHUNK_ANNOUNCE to all.
+    Download   CHUNK_REQUEST -> CHUNK_DATA (mode 0) or CHUNK_NACK; chunks are requested from several
+               peers at the same time; SHA-256 of every chunk and of the whole file is checked.
+    Leave      LEAVE (sent 3 times). Crash: no packets -> peers declare it dead after 5 s.
+               In both cases the survivors re-create the lost replicas (CHUNK_REQUEST -> CHUNK_DATA).
+
+CHUNK PLACEMENT (storage.chunk_holders): chunk idx of a file is stored on the REPLICAS (=2) peers
+with the highest SHA-256("<file_id>:<idx>:<peer id>"); every peer computes the same answer.
 """
 import json
 import struct

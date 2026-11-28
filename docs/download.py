@@ -107,8 +107,10 @@ class Downloader:
         if not sources:
             peer.log("No source available for " + manifest["name"])
             return None
-        peer.log("Downloading %s (%d chunks) from %d peers: %s" % (
-            manifest["name"], n, len(sources), ", ".join(peer.members.name_of(p) for p in sources)))
+        local = sum(1 for i in range(n) if storage.has_chunk(file_id, i))
+        others = [p for p in sources if p != me]
+        peer.log("Downloading %s (%d chunks): %d stored on this peer, the rest from %d other peers: %s" % (
+            manifest["name"], n, local, len(others), ", ".join(peer.members.name_of(p) for p in others)))
 
         # shared state of this download (protected by `lock`)
         lock = threading.Lock()
@@ -213,7 +215,8 @@ class Downloader:
             f.write(data)
 
         seconds = time.time() - start
-        summary = ", ".join("%s=%d" % (peer.members.name_of(p), c) for p, c in sorted(used.items()))
+        summary = ", ".join("%s=%d" % (peer.members.name_of(p) + (" (this peer)" if p == me else ""), c)
+                            for p, c in sorted(used.items()))
         peer.log("DOWNLOAD OK: %s in %.2fs, hash verified, saved to %s" % (
             manifest["name"], seconds, out_path))
         peer.log("  chunks per source: " + summary)
