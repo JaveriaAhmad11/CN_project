@@ -11,3 +11,8 @@ selftest_data/
 data_*/
 __pycache__/
 *.pyc
+peer
+data_*/
+work/
+work_test/
+work_exp/
