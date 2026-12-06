@@ -1,0 +1,5 @@
+loss_percent,all_in_order,seconds,retransmissions_at_A
+0,1,0.12,0
+5,1,0.42,33
+10,1,0.74,71
+20,1,2.80,188
