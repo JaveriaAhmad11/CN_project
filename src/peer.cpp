@@ -29,6 +29,8 @@
 static void handle_message(uint32_t sender, uint8_t type, const string& data) {
     if (type == CHAT) {
         chat_receive(sender, data);
+    } else if (type == PRIVMSG) {
+        private_receive(sender, data);
     } else if (type == SYNC_REQ) {
         send_reliable(sender, SYNC_REPLY, sync_text());
     } else if (type == SYNC_REPLY) {
@@ -297,7 +299,12 @@ int main(int argc, char** argv) {
         else if (cmd == "/share") share_file(arg);
         else if (cmd == "/download") { int k = 0; in >> k; download(arg, k); }
         else if (cmd == "/history") show_history();
-        else if (cmd == "/stats") show_stats();
+        else if (cmd == "/msg") {                           // private message: /msg NAME text...
+            string text;
+            getline(in, text);
+            if (!text.empty() && text[0] == ' ') text.erase(0, 1);
+            private_send(arg, text);
+        }        else if (cmd == "/stats") show_stats();
         else if (cmd == "/loss") { loss = atof(arg.c_str()); say("simulated loss = " + arg); }
         else if (cmd == "/delay") { chunk_delay = atof(arg.c_str()); say("delay per chunk = " + arg + " s"); }
         else if (cmd == "/quit") quit_now();

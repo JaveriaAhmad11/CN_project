@@ -74,3 +74,24 @@ static void chat_parse_history_line(istringstream& ls) {
     if (!text.empty() && text[0] == ' ') text.erase(0, 1);
     if (chat_record(id, n, name, text)) say("[old] " + name + ": " + text);
 }
+
+// private (one-to-one) messages:  /msg NAME text ----
+// It is NOT stored in the chat history, so no other peer and no late joiner ever sees it.
+static void private_send(const string& to, const string& text) {
+    if (text.empty()) { say("usage: /msg NAME TEXT"); return; }
+    if (to == my_name) { say("[private] you cannot send a private message to yourself"); return; }
+    uint32_t target = 0;
+    int found = 0;
+    {
+        lock_guard<mutex> lock(mem_mu);
+        for (auto& m : members)
+            if (m.second.name == to) { target = m.first; found++; }
+    }
+    if (found == 0) { say("[private] no peer named '" + to + "' (see /peers)"); return; }
+    if (found > 1)  { say("[private] more than one peer is named '" + to + "'"); return; }
+    send_reliable(target, PRIVMSG, text);
+    say("[private to " + to + "] " + text);
+}
+static void private_receive(uint32_t sender, const string& text) {
+    say("[private from " + name_of(sender) + "] " + text);
+}

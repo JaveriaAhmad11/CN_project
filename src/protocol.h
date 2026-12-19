@@ -40,7 +40,8 @@ enum MsgType : uint8_t {
     CHUNK_REQ   = 11,  // "send me chunk X"                  (reliable)
     CHUNK_DATA  = 12,  // the chunk bytes                    (reliable)
     CHUNK_PUT   = 13,  // "please store this chunk"          (reliable)
-    CHUNK_NACK  = 14   // "I do not have chunk X"            (reliable)
+    CHUNK_NACK  = 14,   // "I do not have chunk X"            (reliable)
+    PRIVMSG     = 15   // private one-to-one message         (reliable)
 };
 
 struct Packet {
