@@ -27,7 +27,7 @@
 
 // ============================ handling the messages of the peers ============================
 static void handle_message(uint32_t sender, uint8_t type, const string& data) {
-    if (type == CHAT) {
+        if (type == CHAT) {
         chat_receive(sender, data);
     } else if (type == PRIVMSG) {
         private_receive(sender, data);
